@@ -1,0 +1,61 @@
+{
+  "name": "bascavus",
+  "version": "0.8.0",
+  "description": "Başçavuş: tur kapanışını tek çağrıda toplar. Sıradaki adımlar uygulamanın kendi soru kartında açıklamalarıyla açılır; yerel skill, model tier ve prompt iyileştirme önerisi verir.",
+  "author": {
+    "name": "ouzhanuglu",
+    "url": "https://github.com/ouzhanuglu"
+  },
+  "homepage": "https://github.com/ouzhanuglu/bascavus",
+  "repository": "https://github.com/ouzhanuglu/bascavus",
+  "license": "MIT",
+  "keywords": [
+    "soru-karti",
+    "sonraki-adim",
+    "question-card",
+    "next-steps",
+    "turkish"
+  ],
+  "network": {
+    "hosts": []
+  },
+  "types": "./types/index.d.ts",
+  "userConfig": {
+    "include_skills": {
+      "type": "boolean",
+      "title": "Skill önerisi",
+      "description": "query verildiğinde kurulu skill'ler taranıp öneri yazılsın.",
+      "default": true
+    },
+    "include_route": {
+      "type": "boolean",
+      "title": "Model tier önerisi",
+      "description": "İstek için yerel model tier önerisi sonuca eklensin.",
+      "default": true
+    },
+    "include_prompt": {
+      "type": "boolean",
+      "title": "Prompt önerisi",
+      "description": "prompt verildiğinde tek satırlık iyileştirme önerisi yazılsın. Yerel, LLM çağrısı yok.",
+      "default": true
+    },
+    "max_skill_rows": {
+      "type": "number",
+      "title": "En fazla skill",
+      "description": "Sonuca yazılacak en fazla skill sayısı.",
+      "default": 3
+    },
+    "record_dir": {
+      "type": "string",
+      "title": "Çalışma kaydı klasörü",
+      "description": "Eklenti oturuma sonradan katıldığında bu klasörde son 3 gün içinde değişen en yeni .md dosyasının yolu modele bildirilir. Göreli yol çalışma klasöründen başlar, ~ ev klasörüdür. Boşsa kayıt aranmaz.",
+      "default": ""
+    },
+    "scan_nested": {
+      "type": "boolean",
+      "title": "Alt klasörlerdeki depoları tara",
+      "description": "Çalışma klasörü git deposu değilse iki düzey altındaki depolarda da git status çalıştırılır. Tanımadığınız bir deponun git ayarı bu sırada komut çalıştırabilir; yalnız içeriğine güvendiğiniz klasörlerde açın.",
+      "default": false
+    }
+  }
+}

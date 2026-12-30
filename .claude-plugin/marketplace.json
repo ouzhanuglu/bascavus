@@ -1,0 +1,14 @@
+{
+  "name": "bascavus",
+  "description": "Başçavuş eklentisinin pazar yeri.",
+  "owner": {
+    "name": "ouzhanuglu"
+  },
+  "plugins": [
+    {
+      "name": "bascavus",
+      "source": "./",
+      "description": "Başçavuş: tur kapanışını tek çağrıda toplar. Sıradaki adımlar uygulamanın kendi soru kartında açıklamalarıyla açılır; yerel skill, model tier ve prompt iyileştirme önerisi verir."
+    }
+  ]
+}
