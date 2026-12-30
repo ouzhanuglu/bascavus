@@ -1,5 +1,10 @@
 # Değişiklikler
 
+## 0.8.1 (2026-12-30)
+
+- README'ye adın askerî kökeni ve eklentinin bu rolle ilişkisi eklendi.
+- Skill metnine başçavuşun duruşu eklendi: açık öneri ver, riski söyle, kararı kullanıcıya bırak.
+
 ## 0.8.0 (2026-12-29)
 
 İlk dağıtım sürümü.

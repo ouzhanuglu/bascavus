@@ -9,6 +9,22 @@ seçenekler sizin yazdığınız dilde gelir.
 - Kart açılamazsa istem kutusunun üstünde çipler çizilir. Hiçbir yüzey yoksa (`claude -p`) numaralı liste verilir.
 - İstenirse kurulu skill, model ve istem iyileştirme önerisi ekler.
 
+## Adı nereden geliyor
+
+Kışla kültüründe başçavuşun bir resmî görevi, bir de herkesin bildiği gayriresmî rolü vardır. Subaylar birkaç yılda
+bir yer değiştirir, başçavuş kalır. Bölüğün geçmişini, kimin hangi işten anladığını ve işin püf noktasını o bilir.
+Yeni gelen teğmene yol gösterir, gerekirse "O iş öyle olmaz komutanım, şöyle yapılır" der. Kararı ise komutan verir.
+
+Eklenti de bu rolü üstlenir. Komutan sizsiniz:
+
+| Başçavuş | Eklenti |
+| --- | --- |
+| İş bitince tekmil verir, sıradaki emri bekler. | Yanıt bittikten sonra kartı açar ve seçiminizi bekler. |
+| Görüşünü açıkça söyler, kararı komutana bırakır. | Bir seçeneği "(Önerilen)" diye işaretler, siz seçmeden hiçbirine başlamaz. |
+| Yarım kalan işi unutmaz. | Seçmediklerinizi "Önceki turdan" satırında tutar, sonradan katıldığı oturumda yarım işi modele bildirir. |
+| Hangi işi kimin yapacağını bilir. | İşe uygun skill'i ve modeli önerir. |
+| Eksik emri sorar. | Kısa ya da belirsiz istemde neyin eksik olduğunu söyler. |
+
 ## Kurulum
 
 Claude Code 2.1.358 ile Linux'ta denendi. Terminal oturumunun isteminde:

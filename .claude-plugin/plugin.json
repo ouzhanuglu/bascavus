@@ -1,6 +1,6 @@
 {
   "name": "bascavus",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "description": "Başçavuş: tur kapanışını tek çağrıda toplar. Sıradaki adımlar uygulamanın kendi soru kartında açıklamalarıyla açılır; yerel skill, model tier ve prompt iyileştirme önerisi verir.",
   "author": {
     "name": "ouzhanuglu",

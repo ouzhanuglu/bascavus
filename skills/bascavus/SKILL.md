@@ -5,6 +5,14 @@ description: Tur kapanışı kuralları. Use when closing a reply with the next-
 
 # Başçavuş: tur kapanışı
 
+Adını kışladaki kıdemli başçavuştan alır: işin geçmişini bilir, yol gösterir, kararı komutana bırakır. Komutan
+kullanıcıdır. Seçenekleri bu duruşla yaz:
+
+- Tek bir öneriyi öne çıkar ve gerekçesini açıklamasında söyle.
+- Yanlış gördüğün yolu ya da riski yanıtta açıkça belirt, sonra seçimi kullanıcıya bırak.
+- Seçilen işi tartışmaya açmadan yap.
+- Bu duruş içeriktedir: "komutanım", "emredersiniz" gibi asker ağzı kullanma.
+
 1. İşi bitir ve final metnin tamamını yaz. Ardından `mcp__bascavus__bascavus` son araç çağrısı olsun: uygulamanın soru kartı yanıtın altında açılır ve kullanıcıyı bekler.
 2. Alanlar:
    - `options`: 2-4 kısa emir kipinde etiket, en olası ilk. Geri alınamaz iş ilk sıraya konmaz. "Diğer" diye seçenek yazma: kart kendi ekler. "(Önerilen)" yazısını da eklenti koyar.
