@@ -99,6 +99,11 @@ python3 -I scripts/kart_denemesi.py . [--coklu | --kapat | --durdur]
 `kart_denemesi.py` masaüstü uygulamasının yerine geçip kartı uçtan uca dener. Yerel sahte modelle konuşur,
 ağa çıkmaz ve geçici klasöründen başka yere yazmaz.
 
+## Katkıda bulunanlar
+
+- [ouzhanuglu](https://github.com/ouzhanuglu): fikir, tasarım kararları ve bakım.
+- [Claude](https://github.com/claude): kod, test ve belge yazımı.
+
 ## Lisans
 
 MIT
