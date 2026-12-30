@@ -20,6 +20,9 @@ GIRDI = {
     "question": "Sırada ne var?",
 }
 
+# Eklentinin yedek öneri isteğini öbür model çağrılarından ayıran cümle (hooks/fallback.ts).
+YEDEK_SORUSU = "The turn ended without offering the user next steps"
+
 
 def olaylar(bloklar: list, durma: str):
     """Tek model yanıtını Messages API'nin akış olaylarına çevirir."""
@@ -39,8 +42,13 @@ def olaylar(bloklar: list, durma: str):
     yield {"type": "message_stop"}
 
 
-def sahte_model(arac: str, girdi: dict) -> ThreadingHTTPServer:
-    """Araç elindeyse onu bir kez çağıran, sonucu görünce turu bitiren yerel sunucu."""
+def sahte_model(arac: str, girdi: dict | None, metin: str = "RAPOR BİTTİ", yedek: str = "[]",
+                son: str = "TUR KAPANDI") -> ThreadingHTTPServer:
+    """Araç elindeyse onu bir kez çağıran, sonucu görünce turu bitiren yerel sunucu.
+
+    `girdi` None ise aracı hiç çağırmaz, turu `metin` ile bitirir. Kart yanıtlandıktan sonra `son` yazar.
+    Eklentinin yedek öneri sorusuna `yedek` döner.
+    """
 
     class Istek(BaseHTTPRequestHandler):
         def log_message(self, *_):
@@ -49,12 +57,17 @@ def sahte_model(arac: str, girdi: dict) -> ThreadingHTTPServer:
         def do_POST(self):
             govde = json.loads(self.rfile.read(int(self.headers.get("content-length", 0))) or b"{}")
             adlar = [bir.get("name") for bir in govde.get("tools", [])]
-            sonuc_var = "tool_result" in json.dumps(govde.get("messages", []))
-            if arac in adlar and not sonuc_var:
+            iletiler = govde.get("messages", [])
+            sonuc_var = "tool_result" in json.dumps(iletiler)
+            if YEDEK_SORUSU in json.dumps(iletiler[-1:]):
+                akis = olaylar([{"type": "text", "text": yedek}], "end_turn")
+            elif girdi is None:
+                akis = olaylar([{"type": "text", "text": metin}], "end_turn")
+            elif arac in adlar and not sonuc_var:
                 cagri = {"type": "tool_use", "id": "toolu_sahte", "name": arac, "input": girdi}
-                akis = olaylar([{"type": "text", "text": "RAPOR BİTTİ"}, cagri], "tool_use")
+                akis = olaylar([{"type": "text", "text": metin}, cagri], "tool_use")
             else:
-                akis = olaylar([{"type": "text", "text": "TUR KAPANDI"}], "end_turn")
+                akis = olaylar([{"type": "text", "text": son}], "end_turn")
             self.send_response(200)
             self.send_header("content-type", "text/event-stream")
             self.end_headers()

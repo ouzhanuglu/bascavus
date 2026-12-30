@@ -3,6 +3,7 @@ import type { Register } from 'claude-code'
 
 import type { ChipSet } from '../types'
 import { afterCard, askCard, describe } from './card'
+import { askFallback, canDraw, isEligible, isFromUser, stopFallback } from './fallback'
 import { carry, freshCount, withLeftovers } from './leftover'
 import { takeover } from './takeover'
 import {
@@ -23,6 +24,11 @@ const chips = atom({ plugin: 'bascavus', key: 'chips' } as const, null)
 // Diğer alanına yazılan metin. Çizimde okunmaz: her tuşta yeniden çizim imleci oynatabilir.
 const draft = atom({ plugin: 'bascavus', key: 'draft' } as const, '')
 const isJoined = atom({ plugin: 'bascavus', key: 'isJoined' } as const, false)
+
+// Süren tur: kullanıcı başlatmadıysa, araç çağrıldıysa ya da iş beklemedeyse yedek öneri istenmez.
+const turn = atom({ plugin: 'bascavus', key: 'turn' } as const, null)
+// Sıradaki turu kullanıcının istemi mi başlatıyor; istemsiz başlayan tur kullanıcının sayılmaz.
+const isAsked = atom({ plugin: 'bascavus', key: 'isAsked' } as const, false)
 
 const RULE = `# Başçavuş: closing a turn
 When a finished reply leaves real next steps, first write the complete final reply as ordinary text, then call the \`${TOOL}\` tool once, as the very last thing. It opens the app's own question card under your reply and waits for the user, so everything they need to choose must already be written above it. For this tool alone, that order replaces any instruction to put the answer after the last tool call or to end with a closing question: do not list the options in the reply and do not end it with a question; the question belongs in the \`question\` field. Pass 2 to ${MAX_OPTIONS} options in the user's language: short imperative labels, most likely first, never an irreversible one first. Give each option a \`subtitles\` entry of one or two sentences saying what choosing it does and what it costs. multi=true when several can be done together. The answer comes back as the tool result and is the user's next instruction: carry it out in the same turn without repeating the reply, and close that work the same way. When the result says the card was closed, start nothing and end with one short plain sentence. When the result says chips were registered or gives a list, follow what it says. Pass query when the task could use a skill you did not load, and prompt with the user's own wording when their request was thin or plan-shaped. Options the user did not choose stay in a folded row above the prompt box until the next turn: do not repeat them, and name in \`done\` those that got finished or made pointless. Skip the call when nothing is left to choose, and in subagents. A decision that blocks the work, or an approval, is still asked the usual way, and then this tool is not called.`
@@ -94,6 +100,9 @@ export const register: Register = (on, options) => {
 
   // Mod oturuma sonradan geldiyse kural sistem isteminde yoktur: bir kez bağlam ekle.
   on('prompt.submit', async ($, e, next) => {
+    // Süren tura düşen bildirim, kullanıcının sırada bekleyen istemini silmesin.
+    const isMine = isFromUser(e)
+    if (isMine || e.turnId === undefined) await update($, isAsked, () => isMine)
     if (e.command || (await read($, isJoined))) return next(e)
     // Konuşmayla saklanır: sürdürülen oturum yeni süreçtir, not ikinci kez eklenmesin.
     await update($, isJoined, () => true, { lasts: 'transcript' })
@@ -109,11 +118,41 @@ export const register: Register = (on, options) => {
   // Yeni tur başladı: biten turun gönderilmeyen önerileri bir tur daha kalır.
   on('turn.start', async ($, e, next) => {
     if (e.agentId === undefined) {
+      // Önce tur kaydı değişir: süren yedek isteği dönerse eski turun önerisini yazamasın.
+      stopFallback()
+      const isMine = await read($, isAsked)
+      await update($, turn, () => ({ id: e.turnId, isSettled: !isMine }))
+      await update($, isAsked, () => false)
       await update($, chips, now => carry(now, e.text))
       // Diğer metni taşınmaz: kalsaydı kalan çiplerle ikinci kez giderdi.
       await update($, draft, () => '')
     }
     return next(e)
+  })
+
+  // Arka planda ya da zamanlanmış iş varken durmak bitiş değildir: iş dönünce tur yeniden başlar.
+  on('classic.Stop', async ($, e, next) => {
+    if ((e.background_tasks?.length ?? 0) + (e.session_crons?.length ?? 0) > 0) await update($, turn, now => now && { ...now, isSettled: true })
+    return next(e)
+  })
+
+  // Claude aracı çağırmadan bitirdiyse, ayar açıksa önerileri arkada üretip çip olarak çizer.
+  on('turn.complete', async ($, e, next) => {
+    const result = await next(e)
+    if (options.include_fallback !== true || !isEligible(e)) return result
+    const isOpen = async () => {
+      const now = await read($, turn)
+      // Sırada kullanıcının istemi varsa yeni tur hemen başlar, öneri boşa giderdi.
+      return now !== null && now.id === e.turnId && !now.isSettled && !(await read($, isAsked))
+    }
+    // Önceki turdan kalanlar zaten öneri gösteriyor; geç gelen yanıt, kullanılan satırın üstüne yazmasın.
+    if ((await read($, chips)) !== null || !(await isOpen()) || !(await canDraw($))) return result
+    // Beklenmez: tur hemen kapanır. Bu arada yeni tur başladıysa geç kalan öneri atılır.
+    void (async () => {
+      const set = await askFallback($)
+      if (set !== null && (await isOpen())) await update($, chips, () => set)
+    })().catch(error => $.ui.log(`yedek öneri çizilemedi: ${String(error)}`, { to: 'debug' }))
+    return result
   })
 
   // Kendi kartımıza açıklama satırlarını ekler; başka soruya dokunmaz.
@@ -123,6 +162,8 @@ export const register: Register = (on, options) => {
     const input = e as unknown as Record<string, unknown>
     const labels = cleanOptions(input.options)
     if ('error' in labels) return { deny: `bascavus: nothing done: ${labels.error}` }
+
+    await update($, turn, now => now && { ...now, isSettled: true })
 
     const subs = cleanSubs(input.subtitles, labels.length)
     const question = flat(input.question)
@@ -154,13 +195,9 @@ export const register: Register = (on, options) => {
     const fresh: ChipSet = { options: labels, subs, multi: input.multi === true, question, picked: [], other: '' }
     const set = withLeftovers(fresh, await read($, chips), done)
     await update($, draft, () => '')
-    // Masaüstü uygulaması ilk çizim isteğinde bağlanır, yani araç çalışırken yüzey listesi
-    // boş olabilir; onu `claude -p`den giriş noktası ayırır.
-    const surfaces = await $.session.surfaces()
-    const isApp = (await $.env.get('CLAUDE_CODE_ENTRYPOINT')) === 'claude-desktop'
-    const canDraw = surfaces.length > 0 || isApp
+    const hasSurface = await canDraw($)
     // Asıl yol uygulamanın kendi kartıdır; çip satırı yalnız kart açılamazsa kullanılır.
-    const outcome = canDraw ? await askCard($, fresh) : null
+    const outcome = hasSurface ? await askCard($, fresh) : null
     // Kapatma da loglanır: motor nedenini ayrı bir türle değil, yalnız metinle verir.
     if (outcome !== null && outcome.kind !== 'answered')
       $.ui.log(`soru kartı ${outcome.kind === 'closed' ? 'kapatıldı' : 'açılamadı'}: ${outcome.reason}`, { to: 'debug' })
@@ -178,7 +215,7 @@ export const register: Register = (on, options) => {
       return { result: lines.join('\n') }
     }
     await update($, chips, () => set)
-    if (canDraw) {
+    if (hasSurface) {
       // Soruyla ya da listeyle biten yanıtta uygulama kendi düğmelerini çizip çipleri kapatır.
       lines.push(
         `options: ${labels.length} chips registered; they show above the prompt box when the turn ends. End the reply with a plain statement: no list of these options and no closing question. Either one makes the desktop app draw its own buttons, which hide the chips.`,
@@ -207,6 +244,8 @@ export const register: Register = (on, options) => {
       if (parts.length === 0) return
       // Silmek yerine gizle: tur başlarken kalanlar gönderilenlere bakılarak bulunur.
       await update($, chips, () => ({ ...set, sent: parts }))
+      // Eklentinin kendi gönderimi prompt.submit kancasına düşmez; turu kullanıcının başlattığı burada yazılır.
+      await update($, isAsked, () => true)
       // Gönderim düşerse ya da hata verirse çipler gizli kalmasın, geri gelsin.
       const failure = await $.prompt.submit({
         text: parts.join('\n'),
@@ -215,8 +254,22 @@ export const register: Register = (on, options) => {
       }).then(sent => sent.drop, error => String(error))
       if (failure !== undefined) {
         await update($, chips, () => ({ ...set, other: typed }))
+        await update($, isAsked, () => false)
         $.ui.toast(`Gönderilemedi: ${failure}`)
       }
+    }
+    // Yedek öneriyi kullanıcı istemedi, metnini model yazdı: göndermek yerine taslak olur, son söz
+    // Enter'a basandadır. Kutuda yazılı metin silinmesin diye imlece eklenir.
+    const isDraft = set.isDraft === true
+    const fill = async (label: string) => {
+      const failure = await $.prompt.fill({ text: label, mode: 'insert' })
+        .then(box => (box.isFilled ? undefined : box.refusal ?? 'istem kutusu kapalı'), error => String(error))
+      if (failure === undefined) await update($, chips, () => null)
+      else $.ui.toast(`Taslak yazılamadı: ${failure}`)
+    }
+    const press = (label: string, index: number) => {
+      if (isDraft) return fill(label)
+      return set.multi ? toggle(index) : send([label])
     }
     const picked = set.picked.map(index => set.options[index] ?? '')
     const toggle = async (index: number) => {
@@ -257,8 +310,9 @@ export const register: Register = (on, options) => {
 
     const chip = (label: string, index: number) => {
       const isPicked = set.picked.includes(index)
-      // Masaüstü kısayol rakamını rozet olarak çizer; metne ikinci kez yazma.
-      const text = `${isPicked ? '✓ ' : ''}${isDesktop ? '' : `${index + 1}. `}${label}`
+      // Masaüstü kısayol rakamını rozet olarak çizer; metne ikinci kez yazma. Yedek öneri sonradan belirir:
+      // rakamı olsaydı o an yazılan ilk rakam onu seçerdi.
+      const text = `${isPicked ? '✓ ' : ''}${isDesktop || isDraft ? '' : `${index + 1}. `}${label}`
       const tag = index === 0 && fresh > 0
         ? <Text {...(isPicked ? { dimColor: true } : { color: 'suggestion' })}> (önerilen)</Text>
         : null
@@ -266,9 +320,9 @@ export const register: Register = (on, options) => {
       return (
         <Button
           key={`chip-${index}`}
-          hotkey={`${index + 1}`}
+          {...(isDraft ? {} : { hotkey: `${index + 1}` })}
           variant={isPicked ? 'primary' : 'secondary'}
-          onPress={() => (set.multi ? toggle(index) : send([label]))}
+          onPress={() => press(label, index)}
         >
           {isCard ? (
             <Box flexDirection="column">

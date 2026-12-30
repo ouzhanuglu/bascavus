@@ -1,5 +1,12 @@
 # Değişiklikler
 
+## 0.9.0 (2026-12-30)
+
+- Yedek öneri eklendi (`include_fallback`, varsayılan kapalı): Claude kart açmadan bitirdiğinde öneriler ayrı bir
+  model çağrısıyla üretilir ve istem kutusunun üstünde çip olarak çizilir. Çip metni taslak olarak yazar, göndermez.
+- README İngilizce oldu, Türkçesi `README.tr.md` dosyasına taşındı. İkisine de gerçek terminalden görüntüler eklendi.
+- `scripts/ekran_goruntusu.py` eklendi: kartın ve çiplerin görüntüsünü gerçek Claude Code terminalinden çeker.
+
 ## 0.8.1 (2026-12-30)
 
 - README'ye adın askerî kökeni ve eklentinin bu rolle ilişkisi eklendi.

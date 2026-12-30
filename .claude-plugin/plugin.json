@@ -1,6 +1,6 @@
 {
   "name": "bascavus",
-  "version": "0.8.1",
+  "version": "0.9.0",
   "description": "Başçavuş: tur kapanışını tek çağrıda toplar. Sıradaki adımlar uygulamanın kendi soru kartında açıklamalarıyla açılır; yerel skill, model tier ve prompt iyileştirme önerisi verir.",
   "author": {
     "name": "ouzhanuglu",
@@ -38,6 +38,12 @@
       "title": "Prompt önerisi",
       "description": "prompt verildiğinde tek satırlık iyileştirme önerisi yazılsın. Yerel, LLM çağrısı yok.",
       "default": true
+    },
+    "include_fallback": {
+      "type": "boolean",
+      "title": "Yedek öneri",
+      "description": "Claude kart açmadan bitirdiğinde öneriler ayrı bir model çağrısıyla üretilip istem kutusunun üstünde gösterilsin. Her böyle tur kullanım kotanızdan harcar.",
+      "default": false
     },
     "max_skill_rows": {
       "type": "number",

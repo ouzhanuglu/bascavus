@@ -17,11 +17,13 @@ export function cleanOptions(raw: unknown): string[] | { error: string } {
   const out = list
     .map(flat)
     .filter(text => text !== '')
-    .map(text =>
-      text.length > MAX_OPTION_CHARS
-        ? text.slice(0, MAX_OPTION_CHARS - 1).trimEnd() + '…'
-        : text,
-    )
+    // Kod noktasıyla kesilir: birimle kesmek emojiyi ortadan bölüp bozuk karakter bırakırdı.
+    .map(text => {
+      const points = [...text]
+      return points.length > MAX_OPTION_CHARS
+        ? points.slice(0, MAX_OPTION_CHARS - 1).join('').trimEnd() + '…'
+        : text
+    })
   // Kart aynı etiketi iki kez kabul etmez; açıklamalar kaymasın diye eleme değil ret.
   if (new Set(out.map(one => one.toLocaleLowerCase('tr'))).size !== out.length)
     return { error: 'every option needs a different label, at least 2 of them' }
