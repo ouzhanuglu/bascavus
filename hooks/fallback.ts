@@ -1,11 +1,11 @@
 import type { Args, EngineInterface } from 'claude-code'
 
 import type { ChipSet } from '../types'
+import { pickLang, textsOf } from './labels'
 import { cleanOptions, cleanSubs, flat, MAX_OPTIONS } from './tips'
 
 /** Bundan kısa yanıtın ardından öneri istenmez: "Tamam." için model çağrısı israftır. */
 const MIN_ANSWER_CHARS = 80
-const QUESTION = 'Yedek öneri: sırada ne var?'
 
 // Metin Unicode etiket karakteri taşıyorsa tümüyle atılır: görünmez talimat gizlemekten başka işe yaramaz.
 const TAG_CHARACTERS = /[\u{E0000}-\u{E007F}]/u
@@ -40,8 +40,8 @@ const readList = (reply: string): unknown[] => {
   }
 }
 
-/** Model yanıtını çip kümesine çevirir. İkiden az geçerli öneri kalırsa null döner. */
-export const parseFallback = (reply: string): ChipSet | null => {
+/** Model yanıtını çip kümesine çevirir. İkiden az geçerli öneri kalırsa null döner. `setting` dil ayarıdır. */
+export const parseFallback = (reply: string, setting?: unknown): ChipSet | null => {
   const rows = readList(reply)
     .map(row => (typeof row === 'object' && row !== null ? (row as { label?: unknown; note?: unknown }) : {}))
     .map(row => ({ label: clean(row.label), note: clean(row.note) }))
@@ -53,7 +53,8 @@ export const parseFallback = (reply: string): ChipSet | null => {
   const options = cleanOptions(unique.map(row => row.label))
   if ('error' in options) return null
   const subs = cleanSubs(unique.map(row => row.note), options.length)
-  return { options, subs, multi: false, question: QUESTION, picked: [], other: '', isDraft: true }
+  const lang = pickLang(setting, [...options, ...subs].join('\n'))
+  return { options, subs, multi: false, lang, question: textsOf(lang).fallback, picked: [], other: '', isDraft: true }
 }
 
 /** İstemi kullanıcı mı verdi: bildirim, zamanlanmış iş ya da başka oturum başlattıysa ekranda bekleyen yoktur. */
@@ -82,12 +83,12 @@ let running: AbortController | null = null
 export const stopFallback = (): void => running?.abort()
 
 /** Konuşmayı gören modelden önerileri ister. Hata kullanıcıyı durdurmaz, nedeni loga yazılır. */
-export async function askFallback($: EngineInterface): Promise<ChipSet | null> {
+export async function askFallback($: EngineInterface, setting?: unknown): Promise<ChipSet | null> {
   const mine = new AbortController()
   running = mine
   try {
     const reply = await $.model.fork({ prompt: PROMPT }, { signal: mine.signal })
-    if (reply.isAnswered) return parseFallback(reply.text)
+    if (reply.isAnswered) return parseFallback(reply.text, setting)
     $.ui.log(`yedek öneri alınamadı: ${reply.reason}`, { to: 'debug' })
   } catch (error) {
     $.ui.log(`yedek öneri alınamadı: ${String(error)}`, { to: 'debug' })

@@ -4,6 +4,7 @@ import type { Register } from 'claude-code'
 import type { ChipSet } from '../types'
 import { afterCard, askCard, describe } from './card'
 import { askFallback, canDraw, isEligible, isFromUser, stopFallback } from './fallback'
+import { pickLang, textsOf } from './labels'
 import { carry, freshCount, withLeftovers } from './leftover'
 import { takeover } from './takeover'
 import {
@@ -149,7 +150,7 @@ export const register: Register = (on, options) => {
     if ((await read($, chips)) !== null || !(await isOpen()) || !(await canDraw($))) return result
     // Beklenmez: tur hemen kapanır. Bu arada yeni tur başladıysa geç kalan öneri atılır.
     void (async () => {
-      const set = await askFallback($)
+      const set = await askFallback($, options.language)
       if (set !== null && (await isOpen())) await update($, chips, () => set)
     })().catch(error => $.ui.log(`yedek öneri çizilemedi: ${String(error)}`, { to: 'debug' }))
     return result
@@ -179,10 +180,11 @@ export const register: Register = (on, options) => {
         : []
 
     if (wantsPrompt) {
-      lines.push(promptTip(asked))
+      const lang = pickLang(options.language, asked)
+      lines.push(promptTip(asked, lang))
       const grill = GRILL_SKILLS.find(name => skills.some(one => one.name === name))
       if (grill && isPlanShaped(asked))
-        lines.push(`${grill}: planı uygulamadan önce bu skill ile sıkıştır (karar dalları, varsayım kalmayana kadar)`)
+        lines.push(`${grill}: ${textsOf(lang).grill}`)
     }
     if (wantsSkills) {
       const limit = Math.max(1, Number(options.max_skill_rows ?? 3) || 3)
@@ -192,7 +194,9 @@ export const register: Register = (on, options) => {
     if (options.include_route !== false && task !== '') lines.push(route(task))
 
     const done = Array.isArray(input.done) ? input.done.map(flat).filter(one => one !== '') : []
-    const fresh: ChipSet = { options: labels, subs, multi: input.multi === true, question, picked: [], other: '' }
+    // Etiketler, seçenekleri Claude hangi dilde yazdıysa o dildedir: kullanıcının dili odur.
+    const lang = pickLang(options.language, [question, ...labels, ...subs].join('\n'))
+    const fresh: ChipSet = { options: labels, subs, multi: input.multi === true, question, picked: [], other: '', lang }
     const set = withLeftovers(fresh, await read($, chips), done)
     await update($, draft, () => '')
     const hasSurface = await canDraw($)
@@ -221,7 +225,7 @@ export const register: Register = (on, options) => {
         `options: ${labels.length} chips registered; they show above the prompt box when the turn ends. End the reply with a plain statement: no list of these options and no closing question. Either one makes the desktop app draw its own buttons, which hide the chips.`,
       )
       const old = set.options.slice(labels.length)
-      if (old.length > 0) lines.push(`also offered, folded under "Önceki turdan", left from the previous turn: ${old.join('; ')}`)
+      if (old.length > 0) lines.push(`also offered, folded under "${textsOf(lang).old}", left from the previous turn: ${old.join('; ')}`)
     } else {
       lines.push(
         'options: nothing draws chips in this session; end your reply with this numbered list:',
@@ -237,6 +241,8 @@ export const register: Register = (on, options) => {
     if (set === null || set.sent !== undefined || hasSurvey || isWorking || view.agentId !== undefined) return next(e)
 
     const { Box, Button, Input, Text } = $.ui.resolve(e)
+    // Eski sürümden kalan kayıtta dil yoktur; eldeki seçeneklerden bulunur.
+    const texts = textsOf(set.lang ?? pickLang(options.language, [...set.options, ...set.subs].join('\n')))
 
     const send = async (labels: string[], typed = '') => {
       const other = typed.trim()
@@ -250,12 +256,12 @@ export const register: Register = (on, options) => {
       const failure = await $.prompt.submit({
         text: parts.join('\n'),
         asUser: true,
-        consent: `Çiplerden gönderdi: ${parts.join(' + ')}`.slice(0, 4000),
+        consent: `${texts.consent}: ${parts.join(' + ')}`.slice(0, 4000),
       }).then(sent => sent.drop, error => String(error))
       if (failure !== undefined) {
         await update($, chips, () => ({ ...set, other: typed }))
         await update($, isAsked, () => false)
-        $.ui.toast(`Gönderilemedi: ${failure}`)
+        $.ui.toast(`${texts.notSent}: ${failure}`)
       }
     }
     // Yedek öneriyi kullanıcı istemedi, metnini model yazdı: göndermek yerine taslak olur, son söz
@@ -263,9 +269,9 @@ export const register: Register = (on, options) => {
     const isDraft = set.isDraft === true
     const fill = async (label: string) => {
       const failure = await $.prompt.fill({ text: label, mode: 'insert' })
-        .then(box => (box.isFilled ? undefined : box.refusal ?? 'istem kutusu kapalı'), error => String(error))
+        .then(box => (box.isFilled ? undefined : box.refusal ?? texts.boxClosed), error => String(error))
       if (failure === undefined) await update($, chips, () => null)
-      else $.ui.toast(`Taslak yazılamadı: ${failure}`)
+      else $.ui.toast(`${texts.notDrafted}: ${failure}`)
     }
     const press = (label: string, index: number) => {
       if (isDraft) return fill(label)
@@ -297,14 +303,14 @@ export const register: Register = (on, options) => {
       const other = await read($, draft)
       await update($, chips, now => now && { ...now, other, isOpen: !now.isOpen })
     }
-    const kind = set.multi ? 'çoklu seçim' : 'tek seçim'
+    const kind = set.multi ? texts.many : texts.one
 
     // Masaüstünde metin tutan düğme ince ve tek satırdır, sığmayanı keser; içine Box konan
     // düğme karta dönüşür ve satır alır. Açıklama ya da sığmayan etiket varsa hepsini kart
     // çiz ki boyları karışmasın. Harf, sütundan (rakam genişliği) ortalama %15 dardır.
     const room = e.props.bodyColumns - 8
     const isCard = isDesktop && set.options.some((label, index) => isShown(index) && (
-      Boolean(set.subs[index]) || (label.length + (index === 0 && fresh > 0 ? 12 : 0) + (set.multi ? 2 : 0)) * 0.85 > room))
+      Boolean(set.subs[index]) || (label.length + (index === 0 && fresh > 0 ? texts.chipTag.length + 1 : 0) + (set.multi ? 2 : 0)) * 0.85 > room))
     // İnce düğme satırdan üstte ve altta 4px taşar, aralığı o yüzden bir adım büyüktür.
     const gap = isDesktop && !isCard ? 'md' : 'xs'
 
@@ -314,7 +320,7 @@ export const register: Register = (on, options) => {
       // rakamı olsaydı o an yazılan ilk rakam onu seçerdi.
       const text = `${isPicked ? '✓ ' : ''}${isDesktop || isDraft ? '' : `${index + 1}. `}${label}`
       const tag = index === 0 && fresh > 0
-        ? <Text {...(isPicked ? { dimColor: true } : { color: 'suggestion' })}> (önerilen)</Text>
+        ? <Text {...(isPicked ? { dimColor: true } : { color: 'suggestion' })}>{texts.chipTag}</Text>
         : null
       const sub = set.subs[index] ?? ''
       return (
@@ -358,7 +364,7 @@ export const register: Register = (on, options) => {
                 key="old-toggle"
                 plain
                 dimColor
-                label={`${isOpen ? '▾' : '▸'} Önceki turdan (${old})`}
+                label={`${isOpen ? '▾' : '▸'} ${texts.old} (${old})`}
                 onPress={flip}
               />
               {isOpen && set.options.slice(fresh).map((label, index) => chip(label, fresh + index))}
@@ -369,23 +375,23 @@ export const register: Register = (on, options) => {
             <Box key="other-row" gap="xs" marginTop="xs" alignItems="center">
               <Input
                 key="other"
-                label="Diğer"
-                placeholder="Ekle ya da kendin yaz"
+                label={texts.other}
+                placeholder={texts.otherHint}
                 value={set.other}
-                {...(isDesktop ? {} : { submitLabel: 'gönder' })}
+                {...(isDesktop ? {} : { submitLabel: texts.submit })}
                 onInput={value => update($, draft, () => value)}
                 onSubmit={value => send(picked, value)}
               />
               <Button
                 key="send"
                 variant={picked.length > 0 ? 'primary' : 'secondary'}
-                label={picked.length > 0 ? `Gönder (${picked.length})` : 'Gönder'}
+                label={picked.length > 0 ? `${texts.send} (${picked.length})` : texts.send}
                 onPress={async () => send(picked, await read($, draft))}
               />
             </Box>
           )}
         </Box>
-        <Button key="dismiss" role="dismiss" label="Kapat" onPress={() => update($, chips, () => null)} />
+        <Button key="dismiss" role="dismiss" label={texts.close} onPress={() => update($, chips, () => null)} />
       </Box>
     )
   })

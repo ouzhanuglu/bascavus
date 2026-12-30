@@ -3,8 +3,8 @@
 [English](README.md) · **Türkçe**
 
 Claude Code için tur kapanışı eklentisi. Claude yanıtını bitirince sıradaki adımları uygulamanın kendi soru
-kartında, açıklamalarıyla sorar. Seçiminiz aynı turda sıradaki talimat olur. Arayüz metinleri Türkçedir;
-seçenekler sizin yazdığınız dilde gelir.
+kartında, açıklamalarıyla sorar. Seçiminiz aynı turda sıradaki talimat olur. Seçenekler
+sizin yazdığınız dilde gelir; eklentinin kendi yazıları da onlara uyar.
 
 ![Claude Code terminalinde Başçavuş kartı: yanıtın altında üç seçenek, her birinin altında açıklaması](docs/tr/card.png)
 
@@ -114,6 +114,7 @@ Kaldırmak için: `claude plugin uninstall bascavus@bascavus`
 | `include_route` | açık | İşin hak ettiği modeli önerir; modeli değiştirmez. |
 | `include_prompt` | açık | Kısa ya da belirsiz istemde eksik parçaları tek satırda söyler. |
 | `include_fallback` | kapalı | Claude kart açmadan bitirdiğinde önerileri ayrı bir model çağrısıyla üretir. |
+| `language` | `auto` | Eklentinin kendi yazılarının dili. `auto` seçeneklerin dilini izler: Türkçeyse Türkçe, değilse İngilizce. İstem ipucu ise isteminizin dilinde gelir. `tr` ya da `en` dili sabitler. |
 | `max_skill_rows` | 3 | En fazla kaç skill önerileceği. |
 | `record_dir` | boş | Çalışma notlarınızın klasörü. Göreli yol, mutlak yol ya da `~` alır. Boşsa kayıt aranmaz. |
 | `scan_nested` | kapalı | Çalışma klasörü depo değilse iki düzey altındaki depoları da tarar. Aşağıdaki uyarıyı okuyun. |
@@ -145,6 +146,7 @@ Kurulumda vermek için komuta `--config record_dir=notlar` ekleyin.
 - `hooks/register.tsx`: araç, sistem istemi kuralı, yedek çip satırı
 - `hooks/card.ts`: soru kartını açma, açıklamaları ekleme, seçilmeyenleri ayırma
 - `hooks/fallback.ts`: kart açılmayan turda yedek öneri
+- `hooks/labels.ts`: eklentinin Türkçe ve İngilizce yazıları, dil seçimi
 - `hooks/leftover.ts`: önceki turdan kalan önerileri taşıma
 - `hooks/tips.ts`: istem, skill ve model önerileri
 - `hooks/takeover.ts`: eklenti oturuma sonradan geldiyse yarım işi bağlama ekleme

@@ -1,5 +1,8 @@
 // Yerel öneriler: prompt, plan sıkıştırma, model tier, skill. Ağ ve LLM çağrısı yok.
 
+import type { Lang } from '../types'
+import { langOf, textsOf } from './labels'
+
 // Uygulamanın soru kartı en çok dört seçenek alır; "Something else" satırını kendi ekler.
 export const MAX_OPTIONS = 4
 const MAX_OPTION_CHARS = 120
@@ -54,31 +57,32 @@ export const isPlanShaped = (text: string): boolean =>
   GRILL.test(text.toLowerCase()) || words(text).length > 40
 
 const ACTION = whole(
-  'ekle|düzelt|kaldır|yaz|kur|taşı|yenile|incele|test et|çevir|temizle|refactor|fix|add|remove|rename|write',
+  'ekle|düzelt|kaldır|yaz|kur|taşı|yenile|incele|test et|çevir|temizle|refactor|fix|add|remove|rename|write|create|update|implement|delete|move',
 )
 const PATH = /[\w./-]+\.(?:php|tsx?|js|py|md|sql|json|ya?ml|css|html)\b|@[\w./-]+/
-const FORMAT = whole('json|tablo|madde madde|kısa|uzun|başlık|rapor|özet|diff|patch')
+const FORMAT = whole('json|tablo|madde madde|kısa|uzun|başlık|rapor|özet|diff|patch|short|summary|report')
 const LIMITS = whole(
-  'sadece|dokunma|değiştirme|kapsam|kısıt|bütçe|en fazla|without|only',
+  'sadece|dokunma|değiştirme|kapsam|kısıt|bütçe|en fazla|without|only|do not|don[\'’]t|at most|keep',
 )
 const ACCEPT = whole(
-  'test|doğrula|çalıştır|kabul|kanıt|verify|assert|build|typecheck',
+  'test|doğrula|çalıştır|kabul|kanıt|verify|assert|build|typecheck|tests|passes',
 )
 
-// İstem için tek satır: eksik parçaları adlandırır.
-export function promptTip(text: string): string {
+// İstem için tek satır: eksik parçaları, verilen dilde ya da istemin kendi dilinde adlandırır.
+export function promptTip(text: string, lang: Lang = langOf(text)): string {
+  const texts = textsOf(lang)
   if (words(text).length < 6)
-    return 'prompt: çok kısa, bağlamı ve kabul ölçütünü ekle'
+    return texts.short
   const gaps = [
-    !ACTION.test(text) && 'ne yapılacağı (eylem)',
-    !PATH.test(text) && 'hangi dosya/modül',
-    !ACCEPT.test(text) && 'bitişin nasıl doğrulanacağı',
-    !FORMAT.test(text) && 'çıktı biçimi',
-    !LIMITS.test(text) && 'sınırlar (ne yapılmayacak)',
+    !ACTION.test(text) && texts.action,
+    !PATH.test(text) && texts.path,
+    !ACCEPT.test(text) && texts.accept,
+    !FORMAT.test(text) && texts.format,
+    !LIMITS.test(text) && texts.limits,
   ].filter(Boolean)
   return gaps.length === 0
-    ? 'prompt: eksik görünen bir parça yok'
-    : `prompt: eksikler ${gaps.join(', ')}`
+    ? texts.full
+    : `${texts.gaps} ${gaps.join(', ')}`
 }
 
 const HEAVY = ['mimari', 'architecture', 'migration', 'migrasyon', 'refactor', 'şema', 'schema', 'ödeme', 'payment', 'auth', 'güvenlik', 'security', 'tasarım', 'design', 'plan']

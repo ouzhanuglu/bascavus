@@ -251,7 +251,7 @@ test('görünmeyen ve boş çizilen karakter temizlenir, kesme harfi bölmez', (
 // Kart açılamayan turda verilen iki öneri sonraki tura kalan olarak taşınır.
 const withOld = async ($: Engine) => {
   await begin($, 't1')
-  await $.tool.call({ tool: TOOL, options: ['Eski A', 'Eski B'] } as never)
+  await $.tool.call({ tool: TOOL, options: ['Eski iş A', 'Eski iş B'] } as never)
   await $.turn.complete(end('t1'))
   await begin($, 't2')
 }
@@ -274,8 +274,8 @@ test('çipten başlayan tur kullanıcınındır', ON, async ($, on) => {
   const ui = await $.ui.mount(BAND)
   await ui.press({ key: 'old-toggle' })
   await ui.press({ key: 'chip-0' })
-  expect(seen.sent.at(-1)).toBe('Eski A')
-  await $.turn.start({ text: 'Eski A', turnId: 't3' } as never)
+  expect(seen.sent.at(-1)).toBe('Eski iş A')
+  await $.turn.start({ text: 'Eski iş A', turnId: 't3' } as never)
   await $.turn.complete(end('t3'))
   await settle()
   expect(seen.forks).toBe(1)
@@ -331,4 +331,14 @@ test('süren yedek isteği kesilebilir', async () => {
   stopFallback()
   expect(await asked).toBe(null)
   expect(logs).toEqual(['yedek öneri alınamadı: Error: kesildi'])
+})
+
+test('dil ayarı yedek önerinin başlığını da zorlar', { options: { include_fallback: true, language: 'en' } }, async ($, on) => {
+  engine(on)
+  await begin($, 't1')
+  await $.turn.complete(end('t1'))
+  await settle()
+  const ui = await $.ui.mount(BAND)
+  expect(await ui.find({ type: 'Text', text: /Fallback: what's next/ })).toBeDefined()
+  await ui.unmount()
 })

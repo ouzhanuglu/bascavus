@@ -23,15 +23,14 @@ the same question in its own card.
 
 ### One recommendation, your decision
 
-The card holds 2 to 4 options. The first is marked "(Önerilen)", which means "(Recommended)". Nothing starts until you
-choose, and you can always type your own answer. When options can be done together, you can pick several:
+The card holds 2 to 4 options. The first is marked "(Recommended)". Nothing starts until you choose, and you can always type your own answer. When options can be done together, you can pick several:
 
 ![The card with several options ticked](docs/en/multi-select.png)
 
 ### What you did not pick is not lost
 
-Unchosen options wait one more turn in a folded row above the prompt box. "Önceki turdan (2)" means "2 from the
-previous turn"; click it to open the list.
+Unchosen options wait one more turn in a folded row above the prompt box. Click "From the last
+turn" to open the list.
 
 ![The folded row with two options left from the previous card](docs/en/leftovers.png)
 
@@ -107,16 +106,8 @@ claude plugin install bascavus --marketplace /full/path/bascavus
 
 To remove it: `claude plugin uninstall bascavus@bascavus`
 
-The options come in the language you write in. The plugin's own labels are Turkish:
-
-| Label | Meaning |
-| --- | --- |
-| Sıradaki iş | Next up |
-| (Önerilen) | (Recommended) |
-| Önceki turdan | From the previous turn |
-| Yedek öneri: sırada ne var? | Fallback suggestion: what's next? |
-| tek seçim / çoklu seçim | pick one / pick several |
-| Diğer, Gönder, Kapat | Other, Send, Close |
+The options come in the language you write in. The plugin's own labels follow them: Turkish when the options are in
+Turkish, English otherwise. The `language` setting fixes one of the two.
 
 ## Settings
 
@@ -126,6 +117,7 @@ The options come in the language you write in. The plugin's own labels are Turki
 | `include_route` | on | Suggests a model tier. It does not change the model. |
 | `include_prompt` | on | Names what is missing from a short or vague prompt. |
 | `include_fallback` | off | Suggests next steps with an extra model call when Claude ends a turn without the card. |
+| `language` | `auto` | Language of the plugin's own labels: `auto` follows the options (the prompt hint follows your prompt), `tr` or `en` fixes it. |
 | `max_skill_rows` | 3 | The most skills to suggest. |
 | `record_dir` | empty | Folder of your work notes: a relative path, an absolute path or `~`. When empty, no notes are looked up. |
 | `scan_nested` | off | When the working folder is not a repository, also scans repositories up to two levels below it. Read the warning below. |
@@ -155,6 +147,7 @@ the repository you open as the working folder: check `.git/config` before openin
 - `hooks/register.tsx`: the tool, the system prompt rule, the chip row
 - `hooks/card.ts`: opening the question card, adding explanations, separating what was not picked
 - `hooks/fallback.ts`: suggestions for a turn that ended without the card
+- `hooks/labels.ts`: the plugin's own labels in Turkish and English, and picking between them
 - `hooks/leftover.ts`: carrying options over from the previous turn
 - `hooks/tips.ts`: prompt, skill and model hints
 - `hooks/takeover.ts`: adding unfinished work to the context when the plugin joins late

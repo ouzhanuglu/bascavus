@@ -1,5 +1,11 @@
 # Değişiklikler
 
+## 0.10.0 (2026-12-30)
+
+- Eklentinin kendi yazıları artık Türkçe ve İngilizce. Dil, Claude'un seçenekleri yazdığı dilden yerel olarak bulunur:
+  Türkçeyse Türkçe, değilse İngilizce. `language` ayarı `tr` ya da `en` ile sabitler.
+- İstem ipuçları İngilizce istemlerdeki yaygın sözcükleri de tanır.
+
 ## 0.9.0 (2026-12-30)
 
 - Yedek öneri eklendi (`include_fallback`, varsayılan kapalı): Claude kart açmadan bitirdiğinde öneriler ayrı bir

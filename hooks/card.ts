@@ -1,11 +1,9 @@
 import type { Args, EngineInterface } from 'claude-code'
 
 import type { ChipSet } from '../types'
+import { textsOf } from './labels'
 import { freshCount } from './leftover'
 
-const HEADER = 'Sıradaki iş'
-const DEFAULT_QUESTION = 'Sırada ne var?'
-const TAG = ' (Önerilen)'
 const NOTE = /no answer \([\s\S]*the user said:\s*([\s\S]+?)\)?$/
 const BLOCKED = /PreToolUse|\bhooks? (error|denied|blocked)/i
 
@@ -39,18 +37,21 @@ export const describe = (e: Args<'tool.call'>): Args<'tool.call'> => {
 
 /** Önerileri uygulamanın kendi soru kartında sorar ve yanıtı bekler. */
 export async function askCard($: EngineInterface, set: ChipSet): Promise<CardOutcome> {
-  const question = set.question || DEFAULT_QUESTION
+  const texts = textsOf(set.lang ?? 'tr')
+  const question = set.question || texts.question
   // İlk seçenek önerilendir; kart bunu yalnız etiketin içinde gösterebilir.
-  const labels = set.options.map((label, index) => (index === 0 ? `${label}${TAG}` : label))
+  // Claude yazıyı kendi eklediyse ikinci kez eklenmez; yanıttan da yalnız bizim eklediğimiz silinir.
+  const tag = /\((önerilen|recommended)\)$/iu.test(set.options[0] ?? '') ? '' : texts.cardTag
+  const labels = set.options.map((label, index) => (index === 0 ? `${label}${tag}` : label))
   const mine = { question, labels, subs: set.subs }
   pending = mine
   try {
     const answer = await $.ui.ask(question, {
       options: labels,
-      header: HEADER,
+      header: texts.header,
       ...(set.multi ? { multiSelect: true as const } : {}),
     })
-    return { kind: 'answered', answer: answer.replace(TAG, '').trim() }
+    return { kind: 'answered', answer: answer.replace(tag, '').trim() }
   } catch (error) {
     const reason = String(error)
     // Uygulama, notla reddedilen kartta notu bu ekle gönderir; not kullanıcının yanıtıdır.

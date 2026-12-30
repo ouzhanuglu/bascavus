@@ -59,11 +59,16 @@ ORNEK = {
 OTURMA_SN = 2.0
 # Her sahne: sırayla (beklenen yazı, o görününce basılacak tuşlar). Son yazı görününce kayıt biter.
 ASAGI = b"\x1b[B"
+# Sahnenin ekranda beklediği yazılar; hooks/labels.ts içindeki karşılıklarıyla aynı kalmalıdır.
+YAZI = {
+    "tr": {"cardTag": "(Önerilen)", "old": "Önceki", "fallback": "Yedek"},
+    "en": {"cardTag": "(Recommended)", "old": "From the last", "fallback": "Fallback"},
+}
 SAHNELER = {
-    "kart": [("(Önerilen)", [])],
-    "coklu": [("(Önerilen)", [b" ", ASAGI, b" "])],
-    "onceki": [("(Önerilen)", [b"\r"]), ("Önceki", [])],
-    "yedek": [("Yedek", [])],
+    "kart": [("cardTag", [])],
+    "coklu": [("cardTag", [b" ", ASAGI, b" "])],
+    "onceki": [("cardTag", [b"\r"]), ("old", [])],
+    "yedek": [("fallback", [])],
 }
 
 
@@ -74,7 +79,7 @@ def temiz_ortam(ev: str) -> dict:
             "NO_PROXY": "127.0.0.1"}
 
 
-def terminal_kaydi(eklenti: str, ornek: dict, sahne: str, boyut: tuple[int, int], sure: int) -> bytes:
+def terminal_kaydi(eklenti: str, ornek: dict, yazi: dict, sahne: str, boyut: tuple[int, int], sure: int) -> bytes:
     """Claude Code'u sahte terminalde çalıştırır ve sahnenin son yazısı çizilene kadarki baytları döndürür."""
     yedek_mi = sahne == "yedek"
     girdi = {"multi": sahne == "coklu", "options": ornek["secenekler"], "subtitles": ornek["notlar"], "question": ornek["soru"]}
@@ -110,7 +115,7 @@ def terminal_kaydi(eklenti: str, ornek: dict, sahne: str, boyut: tuple[int, int]
                                   "--permission-mode", "default", "--allowedTools", ARAC], ortam)
         fcntl.ioctl(uc, termios.TIOCSWINSZ, struct.pack("HHHH", boyut[1], boyut[0], 0, 0))
         try:
-            return kaydet(uc, [("❯", [ornek["istem"].encode(), b"\r"]), *SAHNELER[sahne], ("", [])], sure)
+            return kaydet(uc, [("❯", [ornek["istem"].encode(), b"\r"]), *[(yazi[ad], tuslar) for ad, tuslar in SAHNELER[sahne]], ("", [])], sure)
         finally:
             os.kill(surec, signal.SIGKILL)
             os.waitpid(surec, 0)
@@ -184,8 +189,8 @@ def main() -> int:
     if not (arg.xterm / "lib/xterm.js").is_file():
         secenek.error(f"{arg.xterm} içinde lib/xterm.js yok; @xterm/xterm paketinin klasörünü verin")
     ornek = ORNEK[arg.dil]
-    beklenen = SAHNELER[arg.sahne][-1][0]
-    kayit = terminal_kaydi(arg.eklenti, ornek, arg.sahne, tuple(arg.boyut), arg.sure)
+    beklenen = YAZI[arg.dil][SAHNELER[arg.sahne][-1][0]]
+    kayit = terminal_kaydi(arg.eklenti, ornek, YAZI[arg.dil], arg.sahne, tuple(arg.boyut), arg.sure)
     # Önce geçici dosyaya çizilir: eksik ekran, var olan görselin üstüne yazılmasın.
     with tempfile.TemporaryDirectory(prefix="bascavus-png-") as kls:
         gecici = Path(kls, "ekran.png")

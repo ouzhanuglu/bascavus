@@ -1,6 +1,6 @@
 {
   "name": "bascavus",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "description": "Başçavuş: tur kapanışını tek çağrıda toplar. Sıradaki adımlar uygulamanın kendi soru kartında açıklamalarıyla açılır; yerel skill, model tier ve prompt iyileştirme önerisi verir.",
   "author": {
     "name": "ouzhanuglu",
@@ -44,6 +44,12 @@
       "title": "Yedek öneri",
       "description": "Claude kart açmadan bitirdiğinde öneriler ayrı bir model çağrısıyla üretilip istem kutusunun üstünde gösterilsin. Her böyle tur kullanım kotanızdan harcar.",
       "default": false
+    },
+    "language": {
+      "type": "string",
+      "title": "Etiket dili / Label language",
+      "description": "auto: Claude'un seçenekleri yazdığı dil; tr ya da en onu sabitler. / auto follows the language of the options; tr or en fixes it.",
+      "default": "auto"
     },
     "max_skill_rows": {
       "type": "number",

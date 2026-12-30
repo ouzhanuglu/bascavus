@@ -25,7 +25,7 @@ export const carry = (set: ChipSet | null, typed: string): ChipSet | null => {
   const gone = new Set([...(set.sent ?? []), typed].map(same))
   const left = pick(set, (label, index) => index < freshCount(set) && !gone.has(same(label)))
   if (left.options.length === 0) return null
-  return { ...left, multi: set.multi, question: '', picked: [], other: '', fresh: 0 }
+  return { ...left, multi: set.multi, question: '', picked: [], other: '', fresh: 0, lang: set.lang }
 }
 
 /** Yeni önerilerin altına önceki turdan kalanları ekler; biten ve yeniden önerilen düşer. */
